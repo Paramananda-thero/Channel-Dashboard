@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Channel Report</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#14151a;--mute:#6b7280;--line:#e8eaf0;--acc:#5b5bf0;--acc2:#e9e9ff;--ok:#12a36b;--okbg:#dcf7ec;--bad:#e5484d;--badbg:#fde6e7;--warn:#d98a00;--warnbg:#fff1d6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0f14;--card:#171923;--ink:#eef0f6;--mute:#9aa1b2;--line:#252838;--acc:#8b8bff;--acc2:#23244a;--ok:#3ddc97;--okbg:#10332a;--bad:#ff7a80;--badbg:#3a1a1d;--warn:#ffc04d;--warnbg:#3a2c0e;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 56px}h1{font-size:24px;margin:0;letter-spacing:-.02em}h2{font-size:17px;margin:0 0 4px}.sub{color:var(--mute);font-size:13px}a{color:var(--acc);text-decoration:none}
+button,select,input{font:inherit;color:var(--ink)}button{cursor:pointer;border:0;background:var(--acc2);color:var(--acc);font-weight:600;padding:8px 14px;border-radius:10px}button.on{background:var(--acc);color:#fff}
+select,input{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:100%}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;break-inside:avoid}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.kpis div{background:var(--bg);border-radius:12px;padding:10px 12px}.kpis b{display:block;font-size:20px}.kpis span{font-size:12px;color:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.two{grid-template-columns:1fr}}
+.good,.imp{border-radius:12px;padding:12px 16px}.good{background:var(--okbg)}.imp{background:var(--warnbg)}.good h3,.imp h3{margin:0 0 6px;font-size:15px}ul{margin:0;padding-left:18px}li{margin:4px 0}
+svg text{fill:var(--mute);font-size:11px}.gl{stroke:var(--line);stroke-width:1}.b{fill:var(--acc)}.b.late{fill:var(--bad)}.b.good{fill:var(--ok)}.b.new{opacity:.35}.mv{fill:none;stroke:var(--ink);stroke-width:1.8;opacity:.75}.th{stroke:var(--bad);stroke-dasharray:5 4;stroke-width:1.2}.ln{fill:none;stroke:var(--acc);stroke-width:2.2}.ar{fill:var(--acc);opacity:.12}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:4px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.note{background:var(--acc2);border-radius:12px;padding:10px 14px;margin-bottom:14px}.err{background:var(--badbg);color:var(--bad)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 9px;border-radius:8px;font-size:12px;display:none;z-index:9}
+@media print{body{background:#fff}.noprint{display:none!important}.card{border-color:#ddd}}
+</style></head><body><div class="wrap" id="app"></div><div id="tip"></div>
+<script>
+const IDS="UC_7EcrADEltpW7YUNi2PGtA UCbTIYDxMy19pfrrjBs5GGhw UC1CTN5DyTVhp3jg0N_31bEQ UCAPJDc4WXfDDtlA6zbHyHfg UC5ehlbHLLvzCcj_6odvrIlw UCz0osujaap_GbQ5kgfBV9HA UCtg8UDpW-ZIQEp7KgLlXHTQ UCKrTK4M3xPSDJKbgnbdXzsw UCmXyV6KtlMc5I5Hgpr29SBw UCvxya6lJ5DS3k8kwlGgCubw".split(" ");
+const DAY=864e5,$=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fd=t=>t==null?"–":new Date(t).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+const nf=n=>n==null||isNaN(n)?"–":Math.round(n).toLocaleString("en-US");
+const kf=n=>{const a=Math.abs(n);return a>=1e6?(n/1e6).toFixed(1)+"M":a>=1e3?(n/1e3).toFixed(a>=1e4?0:1)+"k":String(Math.round(n*10)/10)};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const wk0=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+let ST={key:"",ch:[],sel:"",D:null,loading:"",err:"",th:null,mode:"views"},reg=[];
+const getKey=()=>{try{return localStorage.getItem("cr.key")||(JSON.parse(localStorage.getItem("yt.cfg"))||{}).apiKey||""}catch(e){return""}};
+const yt=async(p,o)=>{const u=new URL("https://www.googleapis.com/youtube/v3/"+p);Object.entries(o).forEach(([k,v])=>{if(v!==""&&v!=null)u.searchParams.set(k,v)});const r=await fetch(u.href),j=await r.json().catch(()=>({}));if(!r.ok)throw(j.error&&j.error.message)||"HTTP "+r.status;return j};
+async function pages(p,o){let tok="",out=[];do{const r=await yt(p,{...o,pageToken:tok,maxResults:50,key:ST.key});out.push(...(r.items||[]));tok=r.nextPageToken}while(tok);return out}
+const soft=e=>{if(/not\s*found/i.test(String(e)))return[];throw e};
+const junk=t=>/^(Private|Deleted) video$/.test(t);
+async function loadChannel(id){const ck="cr.v2."+id;try{const c=JSON.parse(localStorage.getItem(ck));if(c&&Date.now()-c.at<216e5)return c}catch(e){}
+ ST.loading="Downloading videos…";render();
+ const up=await pages("playlistItems",{part:"snippet,contentDetails",playlistId:"UU"+id.slice(2)});
+ const vids=up.filter(x=>x.contentDetails.videoPublishedAt&&!junk(x.snippet.title)).map(x=>[x.contentDetails.videoId,x.snippet.title,Date.parse(x.contentDetails.videoPublishedAt)]);
+ ST.loading="Downloading playlists…";render();
+ const pl=await pages("playlists",{part:"snippet,contentDetails",channelId:id}).catch(soft),pls=[];
+ await Promise.all(pl.map(async p=>{const it=await pages("playlistItems",{part:"snippet,contentDetails",playlistId:p.id}).catch(soft);
+  pls.push({id:p.id,title:p.snippet.title,created:Date.parse(p.snippet.publishedAt),n:p.contentDetails.itemCount,items:it.filter(x=>!junk(x.snippet.title)).map(x=>[x.contentDetails.videoId,x.snippet.title,Date.parse(x.snippet.publishedAt)])})}));
+ const ids=[...new Set([...vids.map(v=>v[0]),...pls.flatMap(p=>p.items.map(i=>i[0]))])],stats={},ch=[];
+ for(let i=0;i<ids.length;i+=50)ch.push(ids.slice(i,i+50));let d=0;
+ await Promise.all(ch.map(async c=>{const r=await yt("videos",{part:"statistics",id:c.join(","),maxResults:50,key:ST.key});(r.items||[]).forEach(v=>stats[v.id]=[+v.statistics.viewCount||0,+v.statistics.likeCount||0,+v.statistics.commentCount||0]);ST.loading="Reading view counts… "+(++d)+" of "+ch.length;render()}));
+ const out={at:Date.now(),vids,pls,stats};try{localStorage.setItem(ck,JSON.stringify(out))}catch(e){}return out}
+function prep(c){const now=Date.now(),sm=c.stats,v=c.vids.filter(x=>sm[x[0]]).map(x=>({id:x[0],title:x[1],t:x[2],views:sm[x[0]][0],likes:sm[x[0]][1]})).sort((a,b)=>a.t-b.t);
+ v.forEach((x,i)=>{x.age=(now-x.t)/DAY;x.vpd=x.views/Math.max(x.age,1);x.gap=i?(x.t-v[i-1].t)/DAY:null});
+ const pls=c.pls.map(p=>({...p,items:p.items.filter(i=>sm[i[0]]).map(i=>({id:i[0],title:i[1],t:i[2],views:sm[i[0]][0]})).sort((a,b)=>a.t-b.t)}));return{v,pls,now}}
+function nice(lo,hi){const r=Math.max(hi-lo,4),s=Math.pow(10,Math.floor(Math.log10(r/4))),m=[1,2,2.5,5,10].find(k=>r/4<=k*s)*s;return[Math.floor(lo/m)*m,Math.ceil(hi/m)*m,m]}
+function cols(items,o={}){const H=o.H||210,W=900,l=48,r=10,t=10,b=24,n=items.length,line=o.line,thr=o.thr;if(!n)return'<div class="sub">Not enough data yet.</div>';
+ const vals=items.map(i=>i.v),[lo,hi,m]=nice(Math.min(0,...vals),Math.max(1,...vals,...(line||[]).filter(x=>x!=null),thr||0)),Y=y=>t+(1-(y-lo)/(hi-lo))*(H-t-b),bw=(W-l-r)/n,w=Math.max(1,bw*.78),z=Y(0);let g="";
+ for(let y=lo;y<=hi+1e-9;y+=m)g+=`<line class="gl" x1="${l}" x2="${W-r}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${l-6}" y="${Y(y)+4}" text-anchor="end">${kf(y)}</text>`;
+ const bars=items.map((it,i)=>{const x=l+i*bw+(bw-w)/2,y=Y(it.v);return`<rect class="b ${it.cls||""}" x="${x.toFixed(1)}" y="${Math.min(y,z).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1,Math.abs(z-y)).toFixed(1)}"><title>${esc(it.tip||"")}</title></rect>`}).join(""),
+ st=Math.max(1,Math.ceil(n/8)),lab=items.map((it,i)=>i%st==0&&it.lab?`<text x="${(l+i*bw+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle">${esc(it.lab)}</text>`:"").join("");
+ let d="",open=false;(line||[]).forEach((v,i)=>{if(v==null){open=false;return}d+=(open?"L":"M")+(l+i*bw+bw/2).toFixed(1)+","+Y(v).toFixed(1);open=true});
+ return`<svg viewBox="0 0 ${W} ${H}" width="100%">${g}${bars}${d?`<path class="mv" d="${d}"/>`:""}${thr?`<line class="th" x1="${l}" x2="${W-r}" y1="${Y(thr)}" y2="${Y(thr)}"/>`:""}${lab}</svg>`}
+function hbl(rows,fm=nf){if(!rows.length)return'<div class="sub">Not enough data yet.</div>';const W=900,lw=300,m=Math.max(1,...rows.map(r=>r.v));
+ return`<svg viewBox="0 0 ${W} ${rows.length*24+4}" width="100%">`+rows.map((r,i)=>{const w=Math.max(2,r.v/m*(W-lw-90)),y=i*24,lab=r.l.length>46?r.l.slice(0,45)+"…":r.l,
+  inner=`<text x="0" y="${y+16}">${esc(lab)}</text><rect class="b ${r.cls||""}" x="${lw}" y="${y+4}" width="${w.toFixed(1)}" height="15" rx="4"><title>${esc(r.tip||r.l)}</title></rect><text x="${(lw+w+6).toFixed(1)}" y="${y+16}">${fm(r.v)}</text>`;
+  return r.href?`<a href="${esc(r.href)}" target="_blank" rel="noopener">${inner}</a>`:`<g>${inner}</g>`}).join("")+"</svg>"}
+function chart(pts){const W=900,H=220,l=48,r=12,t=12,b=24,id=reg.push(pts)-1,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),[lo,hi,m]=nice(0,Math.max(...ys,1));
+ const X=x=>l+(x-x0)/(x1-x0||1)*(W-l-r),Y=y=>t+(1-(y-lo)/(hi-lo))*(H-t-b);let g="";for(let y=lo;y<=hi+1e-9;y+=m)g+=`<line class="gl" x1="${l}" x2="${W-r}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${l-6}" y="${Y(y)+4}" text-anchor="end">${kf(y)}</text>`;
+ const d=pts.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join("");
+ return`<svg viewBox="0 0 ${W} ${H}" width="100%" data-c="${id}">${g}<path class="ar" d="${d}L${X(x1)},${Y(0)}L${X(x0)},${Y(0)}Z"/><path class="ln" d="${d}"/><text x="${l}" y="${H-5}">${fd(x0)}</text><text x="${W-r}" y="${H-5}" text-anchor="end">${fd(x1)}</text><g class="hv" style="display:none"><line class="gl" y1="${t}" y2="${H-b}" stroke="var(--acc)"/><circle r="4.5" fill="var(--acc)"/></g><rect width="${W}" height="${H}" fill="transparent" data-geom="${l},${r},${t},${b},${x0},${x1},${lo},${hi}"/></svg>`}
+const vlink=id=>"https://www.youtube.com/watch?v="+id,cut=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s;
+function report(){const D=ST.D,v=D.v,now=D.now,ch=ST.ch.find(c=>c.id==ST.sel);if(!v.length)return'<div class="card">No public videos found for this channel.</div>';
+ const med=median(v.slice(1).map(x=>x.gap)),th=ST.th??Math.max(10,Math.round(med*2));v.forEach(x=>x.late=x.gap!=null&&x.gap>th);
+ const mat=v.filter(x=>x.age>=30),medV=median(mat.map(x=>x.views)),last=v[v.length-1],since=(now-last.t)/DAY;
+ const imp=[];v.forEach((x,i)=>{if(!x.late)return;const b=v.slice(Math.max(0,i-3),i).filter(y=>y.age>=30),a=v.slice(i,i+3).filter(y=>y.age>=30);if(b.length<2||!a.length)return;const mb=mean(b.map(y=>y.views));if(mb>0)imp.push({gap:x.gap,t:x.t,ch:(mean(a.map(y=>y.views))-mb)/mb*100})});
+ const avgImp=imp.length?mean(imp.map(z=>z.ch)):null,neg=imp.filter(z=>z.ch<0).length,lateN=v.filter(x=>x.late).length;
+ const wks=[...new Set(v.map(x=>Math.round(wk0(x.t)/(7*DAY))))].sort((a,b)=>a-b);let best=0,run=0,pv=null;wks.forEach(w=>{run=pv!=null&&w==pv+1?run+1:1;best=Math.max(best,run);pv=w});
+ const cw=Math.round(wk0(now)/(7*DAY)),cons=wks.filter(w=>w>cw-26&&w<=cw).length/26*100,n90=v.filter(x=>now-x.t<90*DAY).length,p90=v.filter(x=>{const d=now-x.t;return d>=90*DAY&&d<180*DAY}).length;
+ const top=[...mat].sort((a,b)=>b.views-a.views)[0],lg=v.reduce((a,x)=>(x.gap||0)>(a.gap||0)?x:a,v[1]||v[0]),l10=mat.slice(-10),p10=mat.slice(-20,-10);
+ const mo={};v.forEach(x=>{const k=new Date(x.t).toLocaleDateString("en-US",{month:"long",year:"numeric"});mo[k]=(mo[k]||0)+1});const bm=Object.entries(mo).sort((a,b)=>b[1]-a[1])[0];
+ const weak=mat.filter(x=>x.age>=60&&x.views<medV*.25).length,good=[],imps=[];
+ if(top)good.push(`Best performer: “${esc(cut(top.title,70))}” with ${nf(top.views)} views.`);
+ if(best>=3)good.push(`Longest streak: ${best} weeks in a row with at least one upload.`);
+ if(bm)good.push(`Busiest month: ${bm[0]} with ${bm[1]} uploads.`);
+ if(l10.length>=5&&p10.length>=5&&mean(l10.map(x=>x.views))>mean(p10.map(x=>x.views)))good.push(`The latest ${l10.length} videos average ${nf(mean(l10.map(x=>x.views)))} views, up from ${nf(mean(p10.map(x=>x.views)))} for the ${p10.length} before.`);
+ if(cons>=60)good.push(`Posted in ${Math.round(cons/100*26)} of the last 26 weeks (${Math.round(cons)}% consistency).`);
+ if(n90>p90&&n90>0)good.push(`Upload pace is rising: ${n90} uploads in the last 90 days vs ${p90} in the 90 days before.`);
+ if(!good.length)good.push("Every channel has strengths. Add more videos to see patterns here.");
+ if(lg&&lg.gap)imps.push(`Longest break: ${Math.round(lg.gap)} days before the video on ${fd(lg.t)} (usual gap is ${Math.round(med)} days).`);
+ if(v.length>1)imps.push(`${lateN} of ${v.length-1} uploads came after a gap longer than ${Math.round(th)} days.`);
+ if(avgImp!=null)imps.push(avgImp<0?`After long gaps, the next videos got on average ${Math.abs(Math.round(avgImp))}% fewer views than the videos before the gap (${neg} of ${imp.length} gaps).`:`Viewership held up after long gaps (average ${Math.round(avgImp)}% change), so the audience stays loyal, but regular uploads still help growth.`);
+ if(n90<p90)imps.push(`Uploads slowed: ${n90} in the last 90 days vs ${p90} in the 90 days before.`);
+ if(since>th)imps.push(`No upload for ${Math.round(since)} days (since ${fd(last.t)}).`);
+ if(weak)imps.push(`${weak} older videos got less than a quarter of the channel’s typical views (${nf(medV)}). See the weakest-videos chart for what to rework.`);
+ const pts=v.map((x,i)=>[x.t,i+1]),stp=Math.ceil(pts.length/200),dp=pts.filter((_,i)=>i%stp==0||i==pts.length-1);
+ const mv=(vals)=>vals.map((_,i)=>i<2?null:mean(vals.slice(Math.max(0,i-4),i+1)));
+ const vals=v.map(x=>ST.mode=="vpd"?x.vpd:x.views);
+ const items=v.map((x,i)=>({v:vals[i],cls:x.age<30?"new":x.late?"late":"",tip:`${x.title}\n${fd(x.t)} · ${nf(x.views)} views`+(x.gap!=null?` · ${Math.round(x.gap)} days after the previous video`:""),lab:fd(x.t)}));
+ const gaps=v.slice(1).map(x=>({v:x.gap,cls:x.late?"late":"",tip:`${fd(x.t)}: ${Math.round(x.gap)} days after the previous video`,lab:fd(x.t)}));
+ const months=[];for(let i=23;i>=0;i--){const m=new Date(new Date(now).getFullYear(),new Date(now).getMonth()-i,1),e=new Date(m.getFullYear(),m.getMonth()+1,1).getTime();if(e<=v[0].t)continue;months.push({s:m.getTime(),e,lab:m.toLocaleDateString("en-US",{month:"short",year:"2-digit"})})}
+ months.forEach(m=>{m.vs=v.filter(x=>x.t>=m.s&&x.t<m.e);m.mt=m.vs.filter(x=>x.age>=30)});
+ const mUp=months.map(m=>({v:m.vs.length,tip:`${m.lab}: ${m.vs.length} uploads`,lab:m.lab})),mAv=months.map(m=>({v:m.mt.length?mean(m.mt.map(x=>x.views)):0,cls:m.mt.length?"":"new",tip:`${m.lab}: `+(m.mt.length?`average ${nf(mean(m.mt.map(x=>x.views)))} views per video`:"no videos old enough to measure"),lab:m.lab}));
+ const row=(x,c)=>({l:cut(x.title,60)+" · "+fd(x.t),v:x.views,href:vlink(x.id),cls:c,tip:`${x.title}\n${nf(x.views)} views`}),
+ topR=[...mat].sort((a,b)=>b.views-a.views).slice(0,10).map(x=>row(x,"good")),wkR=[...mat.filter(x=>x.age>=60)].sort((a,b)=>a.views-b.views).slice(0,10).map(x=>row(x,"late"));
+ const pls=D.pls.filter(p=>p.items.length).map(p=>({...p,tv:p.items.reduce((a,x)=>a+x.views,0),lastT:p.items[p.items.length-1].t})).sort((a,b)=>b.tv-a.tv);
+ const plc=p=>{let prev=null;const it=p.items.map(x=>{const g=prev==null?null:(x.t-prev)/DAY;prev=x.t;return{v:x.views,cls:g!=null&&g>th?"late":"",tip:`${x.title}\nAdded ${fd(x.t)} · ${nf(x.views)} views`+(g!=null?` · ${Math.round(g)} days after the previous addition`:""),lab:fd(x.t)}});
+  return`<div class="card"><div class="ctl" style="justify-content:space-between"><h2>${esc(p.title)}</h2><a href="https://www.youtube.com/playlist?list=${esc(p.id)}" target="_blank" rel="noopener">open playlist</a></div>
+  <div class="kpis"><div><b>${p.items.length}</b><span>Videos</span></div><div><b>${nf(p.tv)}</b><span>Total views</span></div><div><b>${nf(p.tv/p.items.length)}</b><span>Average per video</span></div><div><b>${Math.round((now-p.lastT)/DAY)} days</b><span>Since last addition</span></div></div>
+  <div class="sub">Views of each video in the order it was added. Red bars came after a long wait.</div>${cols(it,{H:170,line:mv(it.map(x=>x.v))})}</div>`};
+ const k=(a,b)=>`<div><b>${a}</b><span>${b}</span></div>`;
+ return`<div class="card"><div class="ctl" style="justify-content:space-between"><div><h2 style="font-size:22px">${esc(ch.handle||ch.title)}</h2><div class="sub">${esc(ch.title)} · report up to ${fd(now)} · ${nf(v.length)} public videos since ${fd(v[0].t)}</div></div></div>
+ <div class="kpis">${k(nf(ch.subs),"Subscribers")}${k(nf(ch.views),"Total views")}${k(nf(mean(mat.map(x=>x.views))),"Average views per video")}${k(nf(medV),"Typical (median) views")}${k(Math.round(med)+" days","Typical gap between uploads")}${k(Math.round(since)+" days","Since last upload")}${k(Math.round(cons)+"%","Weeks with an upload (last 26)")}${k(n90+" vs "+p90,"Uploads: last 90 days vs before")}</div>
+ <div class="two"><div class="good"><h3>What is going well</h3><ul>${good.map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="imp"><h3>What to improve</h3><ul>${imps.map(x=>`<li>${x}</li>`).join("")||"<li>No major issues found.</li>"}</ul></div></div></div>
+ <div class="card"><h2>1. Growth: total videos over time</h2><div class="sub">Steeper line = more uploads. Flat stretches are breaks.</div>${chart(dp)}</div>
+ <div class="card"><h2>2. Upload rhythm: days between uploads</h2><div class="sub">Each bar is one upload, showing how many days passed since the previous one. The dashed line is the “late” limit.</div>${cols(gaps,{thr:th,H:200})}<div class="lg"><span><i style="background:var(--acc)"></i>on time</span><span><i style="background:var(--bad)"></i>late (more than ${Math.round(th)} days)</span></div></div>
+ <div class="card"><div class="ctl" style="justify-content:space-between"><div><h2>3. Audience reaction: views of every video</h2><div class="sub">One bar per video in upload order. The black line is the rolling average of 5 videos.</div></div><div class="ctl noprint"><button class="${ST.mode=="views"?"on":""}" data-m="views">Total views</button><button class="${ST.mode=="vpd"?"on":""}" data-m="vpd">Views per day</button></div></div>${cols(items,{line:mv(vals),H:240})}
+ <div class="lg"><span><i style="background:var(--acc)"></i>posted on time</span><span><i style="background:var(--bad)"></i>posted after a long gap</span><span><i style="background:var(--acc);opacity:.35"></i>newer than 30 days (still gathering views)</span></div></div>
+ <div class="card"><h2>4. Did long gaps cost views?</h2><div class="sub">For each long gap: how the next 3 videos compared with the 3 videos before it (only videos older than 30 days). Red = fewer views after the break.</div>${imp.length?cols(imp.map(z=>({v:z.ch,cls:z.ch<0?"late":"good",tip:`After a ${Math.round(z.gap)}-day gap (video of ${fd(z.t)}): ${Math.round(z.ch)}% views vs the 3 videos before`,lab:fd(z.t)})),{H:200,fm:x=>x+"%"}):'<div class="sub" style="margin-top:8px">Not enough long gaps with measurable videos yet.</div>'}</div>
+ <div class="two"><div class="card"><h2>5. Uploads per month</h2>${cols(mUp,{H:190})}</div><div class="card"><h2>Average views per video, by upload month</h2><div class="sub">Compare busy and quiet months.</div>${cols(mAv,{H:190})}</div></div>
+ <div class="card"><h2>6. Best videos to learn from</h2><div class="sub">Top 10 by views. Click a bar to open the video.</div>${hbl(topR)}</div>
+ <div class="card"><h2>7. Weakest videos to rework</h2><div class="sub">Lowest views among videos older than 60 days.</div>${hbl(wkR)}</div>
+ <h2 style="margin:18px 0 8px">8. Playlists</h2>${pls.length?`<div class="two"><div class="card"><h2>Total views by playlist</h2>${hbl(pls.slice(0,12).map(p=>({l:p.title,v:p.tv,tip:p.title})))}</div><div class="card"><h2>Average views per video, by playlist</h2>${hbl([...pls].sort((a,b)=>b.tv/b.items.length-a.tv/a.items.length).slice(0,12).map(p=>({l:p.title,v:p.tv/p.items.length,tip:p.title})))}</div></div>${pls.map(plc).join("")}`:'<div class="card sub">This channel has no public playlists with videos.</div>'}
+ <div class="card sub"><b>How to read this report.</b> Views are public YouTube counts up to ${fd(now)}. Older videos have had longer to collect views, so videos newer than 30 days are shown faded and left out of comparisons. A drop after a break suggests, but does not prove, that the gap caused it: topic, title and thumbnail also matter. Watch time, first-week views and traffic sources need the channel owner’s YouTube Studio.</div>`}
+function render(){reg=[];const k=document.scrollingElement.scrollTop;
+ if(!ST.key){$("app").innerHTML=`<div class="card"><h1>Channel Report</h1><p class="sub">Paste your YouTube Data API key. It is saved only in this browser. (Use the same key you set up for the dashboard.)</p><div class="ctl"><input id="kin" placeholder="AIza..." style="min-width:280px"><button id="ksv">Save and start</button></div></div>`;return}
+ $("app").innerHTML=`<div class="bar noprint"><div><h1>Channel Report</h1><div class="sub">Playlist-wise and video-wise performance, up to today</div></div><div class="ctl"><select id="sel">${ST.ch.map(c=>`<option value="${esc(c.id)}" ${c.id==ST.sel?"selected":""}>${esc(c.handle||c.title)}${c.handle?" · "+esc(cut(c.title,24)):""}</option>`).join("")}</select><label class="sub">Late if gap over <input id="th" type="number" min="1" style="width:70px" value="${ST.D?Math.max(1,Math.round(ST.th??Math.max(10,Math.round(median(ST.D.v.slice(1).map(x=>x.gap))*2)))):14}"> days</label><button id="pr">Print / Save PDF</button><button id="ck">Change API key</button></div></div>
+ ${ST.err?`<div class="note err">${esc(ST.err)}</div>`:""}${ST.loading?`<div class="note">${esc(ST.loading)}</div>`:""}${ST.D&&!ST.loading?report():""}`;document.scrollingElement.scrollTop=k}
+async function select(id){ST.sel=id;ST.err="";ST.D=null;ST.loading="Loading…";render();try{ST.D=prep(await loadChannel(id))}catch(e){ST.err="Could not load data: "+String(e&&e.message||e)}ST.loading="";render()}
+async function boot(){ST.key=getKey();if(!ST.key){render();return}ST.loading="Loading channels…";
+ try{const r=await yt("channels",{part:"snippet,statistics",id:IDS.join(","),maxResults:50,key:ST.key});ST.ch=(r.items||[]).map(c=>({id:c.id,title:c.snippet.title,handle:c.snippet.customUrl||"",subs:c.statistics.hiddenSubscriberCount?null:+c.statistics.subscriberCount,views:+c.statistics.viewCount})).sort((a,b)=>(a.handle||a.title).localeCompare(b.handle||b.title));
+  if(!ST.ch.length)throw"None of the channels were found";await select(ST.ch[0].id)}catch(e){ST.loading="";ST.err="Could not load data: "+String(e&&e.message||e);render()}}
+document.addEventListener("change",e=>{const t=e.target;if(t.id=="sel"){ST.th=null;select(t.value)}else if(t.id=="th"){ST.th=Math.max(1,+t.value||14);render()}});
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;if(t.dataset.m){ST.mode=t.dataset.m;render()}else if(t.id=="pr")window.print();else if(t.id=="ck"){const k=prompt("Paste your YouTube API key");if(k){try{localStorage.setItem("cr.key",k.trim())}catch(x){}boot()}}else if(t.id=="ksv"){const k=$("kin").value.trim();if(k){try{localStorage.setItem("cr.key",k)}catch(x){}boot()}}});
+const tip=$("tip");document.addEventListener("mousemove",e=>{const rc=e.target.closest&&e.target.closest("rect[data-geom]");if(!rc){tip.style.display="none";document.querySelectorAll(".hv").forEach(h=>h.style.display="none");return}
+ const svg=rc.ownerSVGElement,[l,r,t,b,x0,x1,lo,hi]=rc.dataset.geom.split(",").map(Number),pts=reg[+svg.dataset.c],bb=svg.getBoundingClientRect(),s=bb.width/900,gx=(e.clientX-bb.left)/s,X=p=>l+(p[0]-x0)/(x1-x0||1)*(900-l-r);
+ let best=pts[0];pts.forEach(p=>{if(Math.abs(X(p)-gx)<Math.abs(X(best)-gx))best=p});const h=svg.querySelector(".hv");h.style.display="";const ln=h.querySelector("line"),ci=h.querySelector("circle");
+ ln.setAttribute("x1",X(best));ln.setAttribute("x2",X(best));ci.setAttribute("cx",X(best));ci.setAttribute("cy",t+(1-(best[1]-lo)/(hi-lo))*(220-t-b));
+ tip.style.display="block";tip.textContent=fd(best[0])+" · "+best[1]+" videos";tip.style.left=e.clientX+12+"px";tip.style.top=e.clientY-34+"px"});
+boot();
+</script></body></html>
